@@ -1,0 +1,24 @@
+
+
+# Database
+db/migrations
+db/seeders
+# Logs
+logs
+
+# Other
+.DS_Store
+.env
+
+# Visual Studio Code
+.vscode
+
+# Node
+node_modules
+
+# Yarn
+yarn-error.log
+yarn.lock
+
+src/seeders
+
