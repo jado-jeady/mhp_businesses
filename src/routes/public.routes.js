@@ -6,11 +6,23 @@ import * as doctors from "../controllers/doctor.controller.js";
 import * as appointments from "../controllers/appointment.controller.js";
 import * as enquiries from "../controllers/enquiry.controller.js";
 import * as partnerships from "../controllers/partnership.controller.js";
+
 import { optionalAuth } from "../middlewares/authenticate.js";
 import { validate } from "../middlewares/validate.js";
 
 const router = Router();
-
+router.get("/services", services.listPublic);
+router.get("/services/:slug", services.getBySlug);
+router.post(
+  "/services/:slug/register",
+  [
+    body("fullName").trim().notEmpty(),
+    body("email").isEmail(),
+    body("phone").notEmpty(),
+    validate,
+  ],
+  services.registerForService,
+);
 router.get("/services", services.listPublic);
 router.get("/hospitals", hospitals.listPublic);
 router.get("/hospitals/:id", hospitals.getOne);

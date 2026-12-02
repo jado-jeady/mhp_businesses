@@ -1,49 +1,74 @@
-import { sendMail } from "../utils/mailer.js";
+import { sendMail, emailTemplates } from "../utils/mailer.js";
 import db from "../models/index.js";
 
-const formatDate = (d) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
+const loadAppointment = (id) =>
+  db.Appointment.findByPk(id, {
+    include: [
+      {
+        model: db.Doctor,
+        as: "doctor",
+        include: [
+          { model: db.User, as: "user", attributes: ["fullName", "email"] },
+          { model: db.Institution, as: "hospital", attributes: ["name"] },
+        ],
+      },
+      { model: db.Service, as: "service", attributes: ["title"] },
+    ],
   });
 
-export const notifyBooking = async (appointment) => {
-  const doctor = await db.Doctor.findByPk(appointment.doctorId, {
-    include: [{ model: db.User, as: "user", attributes: ["fullName"] }],
-  });
-  const email = appointment.patientId
-    ? (await db.User.findByPk(appointment.patientId))?.email
-    : appointment.guestEmail;
-
-  if (!email) return;
-
-  await sendMail({
-    to: email,
-    subject: `Appointment Confirmed — ${appointment.reference}`,
-    html: `
-      <h2>Hi ${appointment.guestName || "there"},</h2>
-      <p>Your appointment with <strong>Dr. ${doctor?.user?.fullName || "our doctor"}</strong> is booked.</p>
-      <ul>
-        <li><strong>Reference:</strong> ${appointment.reference}</li>
-        <li><strong>Date:</strong> ${formatDate(appointment.appointmentDate)}</li>
-        <li><strong>Time:</strong> ${appointment.startTime} – ${appointment.endTime}</li>
-      </ul>
-      <p>Track status at: <a href="${process.env.CLIENT_URL}/appointment/${appointment.reference}">${process.env.CLIENT_URL}/appointment/${appointment.reference}</a></p>
-      <p>— Medical Healthcare Partners</p>
-    `,
-  });
+const recipientOf = async (appointment) => {
+  if (appointment.patientId) {
+    const u = await db.User.findByPk(appointment.patientId);
+    return u?.email;
+  }
+  return appointment.guestEmail;
 };
 
+/** Fired after a booking is created */
+export const notifyBooking = async (appointment) => {
+  const full = await loadAppointment(appointment.id);
+  const email = await recipientOf(appointment);
+  if (email) {
+    const tpl = emailTemplates.bookingCreated(full);
+    sendMail({ to: email, ...tpl }).catch(console.error);
+  }
+  // Notify admin too
+  if (process.env.ADMIN_NOTIFICATION_EMAIL) {
+    const tpl = emailTemplates.adminNewBooking(full);
+    sendMail({ to: process.env.ADMIN_NOTIFICATION_EMAIL, ...tpl }).catch(
+      console.error,
+    );
+  }
+};
+
+/** Fired when admin changes appointment status */
 export const notifyStatusChange = async (appointment, newStatus) => {
-  const email = appointment.patientId
-    ? (await db.User.findByPk(appointment.patientId))?.email
-    : appointment.guestEmail;
+  const full = await loadAppointment(appointment.id);
+  const email = await recipientOf(appointment);
   if (!email) return;
-  await sendMail({
-    to: email,
-    subject: `Appointment ${appointment.reference} — ${newStatus}`,
-    html: `<p>Your appointment <strong>${appointment.reference}</strong> status is now <strong>${newStatus}</strong>.</p>`,
-  });
+
+  const map = {
+    confirmed: emailTemplates.bookingConfirmed,
+    cancelled: emailTemplates.bookingCancelled,
+    completed: emailTemplates.bookingCompleted,
+  };
+
+  const tpl = map[newStatus];
+  if (!tpl) return; // pending / no_show → silent
+
+  sendMail({ to: email, ...tpl(full) }).catch(console.error);
+};
+
+/** Fired when someone registers for a campaign service */
+export const notifyRegistration = async (registration, service) => {
+  const tpl = emailTemplates.registrationReceived(registration, service);
+  sendMail({ to: registration.email, ...tpl }).catch(console.error);
+
+  if (process.env.ADMIN_NOTIFICATION_EMAIL) {
+    sendMail({
+      to: process.env.ADMIN_NOTIFICATION_EMAIL,
+      subject: `New registration — ${service.title}`,
+      html: `<p>${registration.fullName} (${registration.email}, ${registration.phone}) registered for <strong>${service.title}</strong>.</p>`,
+    }).catch(console.error);
+  }
 };

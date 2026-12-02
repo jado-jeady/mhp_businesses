@@ -7,6 +7,7 @@ import defineService from "./Service.js";
 import defineAppointment from "./Appointment.js";
 import defineEnquiry from "./Enquiry.js";
 import definePartnershipRequest from "./PartnershipRequest.js";
+import defineServiceRegistration from "./ServiceRegistration.js";
 
 const db = {};
 
@@ -18,6 +19,7 @@ db.Service = defineService(sequelize);
 db.Appointment = defineAppointment(sequelize);
 db.Enquiry = defineEnquiry(sequelize);
 db.PartnershipRequest = definePartnershipRequest(sequelize);
+db.ServiceRegistration = defineServiceRegistration(sequelize);
 
 Object.values(db).forEach((model) => {
   if (typeof model.associate === "function") model.associate(db);

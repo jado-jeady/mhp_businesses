@@ -18,6 +18,10 @@ router.put("/services/:id", services.update);
 router.patch("/services/:id/toggle-publish", services.togglePublish);
 router.delete("/services/:id", services.remove);
 
+router.get("/services/:id", services.getOneAdmin);
+router.get("/services/:id/registrations", services.listRegistrations);
+router.patch("/registrations/:id/status", services.updateRegistrationStatus);
+
 // Hospitals
 router.get("/hospitals", hospitals.listAdmin);
 router.post("/hospitals", hospitals.create);
